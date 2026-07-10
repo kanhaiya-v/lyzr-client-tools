@@ -1,0 +1,240 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Lyzr Client Tools API",
+    "version": "1.0.0",
+    "description": "Endpoints exposed as Lyzr custom tools."
+  },
+  "servers": [
+    {
+      "url": "https://varied-caloric-haunt.ngrok-free.dev",
+      "description": "Public tunnel to the local app"
+    }
+  ],
+  "paths": {
+    "/api/customers": {
+      "get": {
+        "summary": "List customers",
+        "description": "Retrieve onboarded customers. All query parameters are optional filters that are combined (AND) into the database query, so only matching rows are returned.",
+        "operationId": "listCustomers",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Free-text, case-insensitive match across full name, email, and company.",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "full_name",
+            "in": "query",
+            "description": "Filter by full name (partial, case-insensitive).",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Filter by email (partial, case-insensitive).",
+            "required": false,
+            "schema": { "type": "string", "format": "email" }
+          },
+          {
+            "name": "company",
+            "in": "query",
+            "description": "Filter by company (partial, case-insensitive).",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "Filter by role/title (partial, case-insensitive).",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "team_size",
+            "in": "query",
+            "description": "Filter by team-size bucket (e.g. '1-10', '11-50', '51-200', '200+').",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of customers to return (1-200, default 50).",
+            "required": false,
+            "schema": { "type": "integer", "format": "int32" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "full_name", "email"],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "The unique identifier for the customer"
+                      },
+                      "full_name": {
+                        "type": "string",
+                        "description": "The customer's full name"
+                      },
+                      "email": {
+                        "type": "string",
+                        "format": "email",
+                        "description": "The customer's email address"
+                      },
+                      "company": {
+                        "type": "string",
+                        "description": "The customer's company or organization"
+                      },
+                      "role": {
+                        "type": "string",
+                        "description": "The customer's role or job title"
+                      },
+                      "team_size": {
+                        "type": "string",
+                        "description": "The customer's team-size bucket"
+                      },
+                      "use_case": {
+                        "type": "string",
+                        "description": "The customer's primary use case"
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When the customer was onboarded"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Bad request" },
+          "500": { "description": "Server error" }
+        }
+      }
+    },
+    "/api/customers/query": {
+      "post": {
+        "summary": "Query customers",
+        "description": "Run a structured query against the customers table. Provide a list of filters (combined with AND), plus optional limit and ordering. Use this when you need to filter on specific columns/operators.",
+        "operationId": "queryCustomers",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "filters": {
+                    "type": "array",
+                    "description": "Filter conditions, all combined with AND.",
+                    "items": {
+                      "type": "object",
+                      "required": ["column", "operator", "value"],
+                      "properties": {
+                        "column": {
+                          "type": "string",
+                          "description": "Column to filter on.",
+                          "enum": [
+                            "id",
+                            "full_name",
+                            "email",
+                            "company",
+                            "role",
+                            "team_size",
+                            "use_case",
+                            "created_at"
+                          ]
+                        },
+                        "operator": {
+                          "type": "string",
+                          "description": "Comparison operator. 'ilike' is case-insensitive contains; 'in' expects an array value.",
+                          "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "ilike", "in"]
+                        },
+                        "value": {
+                          "description": "Value to compare against (string/number, or array for 'in')."
+                        }
+                      }
+                    }
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "Maximum number of rows to return (1-200, default 50)."
+                  },
+                  "order": {
+                    "type": "object",
+                    "description": "Ordering. Defaults to created_at descending.",
+                    "properties": {
+                      "column": {
+                        "type": "string",
+                        "enum": [
+                          "id",
+                          "full_name",
+                          "email",
+                          "company",
+                          "role",
+                          "team_size",
+                          "use_case",
+                          "created_at"
+                        ]
+                      },
+                      "direction": { "type": "string", "enum": ["asc", "desc"] }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "filters": [
+                  { "column": "company", "operator": "ilike", "value": "lyzr" },
+                  { "column": "team_size", "operator": "eq", "value": "200+" }
+                ],
+                "limit": 20,
+                "order": { "column": "created_at", "direction": "desc" }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching customers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "full_name", "email"],
+                    "properties": {
+                      "id": { "type": "string" },
+                      "full_name": { "type": "string" },
+                      "email": { "type": "string", "format": "email" },
+                      "company": { "type": "string" },
+                      "role": { "type": "string" },
+                      "team_size": { "type": "string" },
+                      "use_case": { "type": "string" },
+                      "created_at": { "type": "string", "format": "date-time" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid column or operator" },
+          "500": { "description": "Server error" }
+        }
+      }
+    }
+  }
+}

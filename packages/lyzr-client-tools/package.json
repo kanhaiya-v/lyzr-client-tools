@@ -1,0 +1,70 @@
+{
+  "name": "lyzr-client-tools",
+  "version": "0.1.0",
+  "description": "Client-side tool registry and React bindings for Lyzr agents.",
+  "license": "MIT",
+  "author": "kanahaiya <kanahaiya@lyzr.ai>",
+  "homepage": "https://github.com/lyzr-ai/lyzr-client-tools#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lyzr-ai/lyzr-client-tools.git",
+    "directory": "packages/lyzr-client-tools"
+  },
+  "bugs": {
+    "url": "https://github.com/lyzr-ai/lyzr-client-tools/issues"
+  },
+  "keywords": [
+    "lyzr",
+    "ai",
+    "agents",
+    "client-tools",
+    "tool-calling",
+    "function-calling",
+    "human-in-the-loop",
+    "react",
+    "llm"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./hooks": {
+      "types": "./dist/hooks/index.d.ts",
+      "import": "./dist/hooks/index.js"
+    },
+    "./components": {
+      "types": "./dist/components/index.d.ts",
+      "import": "./dist/components/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json --resolve-full-paths",
+    "check-types": "tsc --noEmit",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tsc-alias": "^1.9.0",
+    "typescript": "^5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
