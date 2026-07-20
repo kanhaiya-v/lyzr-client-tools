@@ -5,23 +5,16 @@ import type {
   ChatToolCall,
 } from "@/features/chat/store/chat-store";
 
-const CHAT_API_URL = "https://agent-prod.studio.lyzr.ai/v3/inference/stream/";
-
-/**
- * NEXT_PUBLIC_* vars must be referenced statically (not via a dynamic key)
- * so Next.js can inline them into the client bundle at build time.
- */
-const API_KEY = process.env.NEXT_PUBLIC_X_API_KEY;
-const USER_ID = process.env.NEXT_PUBLIC_USER_ID ?? "";
-const AGENT_ID = process.env.NEXT_PUBLIC_AGENT_ID ?? "";
-const SESSION_ID = process.env.NEXT_PUBLIC_SESSION_ID ?? "";
+// Same-origin proxy route. The API key + user/agent ids live server-side in
+// this route, so they never reach the browser (see src/app/api/chat/route.ts).
+const CHAT_API_URL = "/api/chat";
 
 export type SendMessageParams = {
   /** A new user message. Omit when sending `messages` (tool-result turn). */
   message?: string;
   /** Full message history (used to send tool results back). Replaces `message`. */
   messages?: ChatHistoryMessage[];
-  /** Session id for this conversation (defaults to the env value). */
+  /** Session id for this conversation (defaults to the server value). */
   sessionId?: string;
   /** Registered client-tool schemas to expose to the agent. */
   clientTools?: ClientToolSchema[];
@@ -71,9 +64,10 @@ function parseStreamEvent(payload: string): StreamToolCallEvent | string | null 
 }
 
 /**
- * Send a message to the Lyzr agent stream API. Consumes the SSE stream and
- * returns the same shape as before: the assembled `response` (text string, or a
- * tool-call object) plus any client tool calls. The request body is unchanged.
+ * Send a message through the same-origin `/api/chat` proxy (which forwards to
+ * the Lyzr stream API with the server-held key). Consumes the SSE stream and
+ * returns the assembled `response` (text string, or a tool-call object) plus
+ * any client tool calls.
  */
 export async function sendChatMessage({
   message,
@@ -82,16 +76,10 @@ export async function sendChatMessage({
   clientTools = [],
   systemPromptVariables = {},
 }: SendMessageParams): Promise<ChatResult> {
-  if (!API_KEY) {
-    throw new Error("Missing NEXT_PUBLIC_X_API_KEY environment variable");
-  }
-
   const body: Record<string, unknown> = {
-    user_id: USER_ID,
-    agent_id: AGENT_ID,
-    session_id: sessionId ?? SESSION_ID,
-    client_tools: clientTools,
-    system_prompt_variables: systemPromptVariables,
+    sessionId,
+    clientTools,
+    systemPromptVariables,
   };
   // A tool-result turn sends `messages` (history + tool result) and no `message`.
   if (messages) {
@@ -104,7 +92,6 @@ export async function sendChatMessage({
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": API_KEY,
     },
     body: JSON.stringify(body),
   });
