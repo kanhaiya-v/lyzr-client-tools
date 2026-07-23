@@ -11,6 +11,13 @@ const AGENT_ID =
 const SESSION_ID =
   process.env.LYZR_SESSION_ID ?? process.env.NEXT_PUBLIC_SESSION_ID ?? "";
 
+// Additional agents an example can target via `agentKey` (kept server-side).
+// Falls back to the default agent when the env var isn't set.
+const AGENTS: Record<string, string | undefined> = {
+  default: AGENT_ID,
+  data: process.env.LYZR_DATA_AGENT_ID ?? AGENT_ID,
+};
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -20,6 +27,8 @@ type ChatProxyBody = {
   sessionId?: string;
   clientTools?: unknown[];
   systemPromptVariables?: Record<string, unknown>;
+  /** Which server-side agent to target (see AGENTS). Defaults to "default". */
+  agentKey?: string;
 };
 
 /**
@@ -45,7 +54,7 @@ export async function POST(request: Request) {
 
   const upstreamBody: Record<string, unknown> = {
     user_id: USER_ID,
-    agent_id: AGENT_ID,
+    agent_id: AGENTS[body.agentKey ?? "default"] ?? AGENT_ID,
     session_id: body.sessionId || SESSION_ID,
     client_tools: body.clientTools ?? [],
     system_prompt_variables: body.systemPromptVariables ?? {},

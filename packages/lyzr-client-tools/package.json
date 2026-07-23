@@ -1,6 +1,6 @@
 {
   "name": "lyzr-client-tools",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Client-side tool registry and React bindings for Lyzr agents.",
   "license": "MIT",
   "author": "kanahaiya <kanahaiya@lyzr.ai>",

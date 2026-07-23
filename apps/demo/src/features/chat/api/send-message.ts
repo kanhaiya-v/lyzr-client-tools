@@ -20,6 +20,8 @@ export type SendMessageParams = {
   clientTools?: ClientToolSchema[];
   /** Values injected into the agent's system prompt (e.g. app_state). */
   systemPromptVariables?: Record<string, unknown>;
+  /** Which server-side agent to target (proxy resolves it). Defaults to "default". */
+  agentKey?: string;
 };
 
 /**
@@ -75,11 +77,13 @@ export async function sendChatMessage({
   sessionId,
   clientTools = [],
   systemPromptVariables = {},
+  agentKey,
 }: SendMessageParams): Promise<ChatResult> {
   const body: Record<string, unknown> = {
     sessionId,
     clientTools,
     systemPromptVariables,
+    agentKey,
   };
   // A tool-result turn sends `messages` (history + tool result) and no `message`.
   if (messages) {

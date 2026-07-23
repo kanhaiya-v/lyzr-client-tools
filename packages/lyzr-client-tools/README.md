@@ -2,7 +2,7 @@
 
 Headless React bindings for building **client-side tools** that a [Lyzr](https://www.lyzr.ai) agent can call.
 
-It gives you a reactive tool **registry**, **Standard-Schema** typed parameters, generation of the exact **payloads** Lyzr expects (`client_tools` + `tool_call_description`), tool-call **execution**, and **human-in-the-loop** — while leaving the network entirely to you. The library manages tools; you own transport (chat API, stream API, or a proxy).
+It gives you a reactive tool **registry**, **Standard-Schema** typed parameters, generation of the exact **payloads** Lyzr expects (`client_tools`, `tool_call_description`, `app_state`, `subagent_states_scope`), tool-call **execution**, **shared app state**, **human-in-the-loop**, and a config-driven **list-tool builder** — while leaving the network entirely to you. The library manages tools; you own transport (chat API, stream API, or a proxy).
 
 ```bash
 npm install lyzr-client-tools zod
@@ -69,11 +69,11 @@ if (res.tool_calls?.length) {
 
 ### `<LyzrClientToolsProvider>`
 
-Context provider. Takes only `children`; builds a fresh `ToolRegistry` and `InteractionController` per instance. Every hook reads from the nearest provider.
+Context provider. Takes only `children`; builds a fresh `ToolRegistry`, `InteractionController`, and `AppStateRegistry` per instance. Every hook reads from the nearest provider.
 
 ### `useLyzrClientTools()`
 
-Low-level accessor → `{ registry, interactions }`. Throws outside a provider.
+Low-level accessor → `{ registry, interactions, appState }`. Throws outside a provider.
 
 ### `useToolRegistry(): ToolRegistry`
 
@@ -135,6 +135,78 @@ type LyzrToolResult = {
 ```
 
 Return coercion: `string` → used as-is · object → `JSON.stringify` · `null`/`undefined` → generic success · thrown error → the error message (batch continues).
+
+---
+
+## Shared state
+
+Give the agent live context about your UI. Components register named slices; the library assembles them into the `app_state` and `subagent_states_scope` Lyzr expects, read fresh on every request. Store-agnostic — you provide getters.
+
+### `useRegisterAppState(key, getSnapshot, options?)`
+
+Register a slice for the component's lifetime. The getter is read at request-build time (so read live state, and return `undefined` to omit the key). `options.agents` scopes the slice to subagents.
+
+```tsx
+useRegisterAppState("workflow", () => getWorkspaceSnapshot());
+
+useRegisterAppState(
+  "onboarding",
+  () => (isOnboarding() ? getOnboardingSnapshot() : undefined),
+  { agents: ["customer_onboarding_agent"] },
+);
+```
+
+### `useAppState(): () => Record<string, unknown>`
+
+Stable getter for `app_state` — each slice's live snapshot (undefined omitted).
+
+### `useSubagentStatesScope(): () => Record<string, string[]>`
+
+Stable getter for `subagent_states_scope` — `{ agent: [keys…] }`, inverted from each slice's `agents`.
+
+### `useSystemPromptVariables(): () => SystemPromptVariables`
+
+Convenience getter that assembles the whole payload in one call: `{ app_state, subagent_states_scope, tool_call_description }`.
+
+```tsx
+const getSystemPromptVariables = useSystemPromptVariables();
+await sendToAgent({ message, system_prompt_variables: getSystemPromptVariables() });
+```
+
+The underlying `AppStateRegistry` (via `useLyzrClientTools().appState`) exposes `register(slice)`, `getAppState()`, `getSubagentStatesScope()`, and `slices` if you need them directly.
+
+---
+
+## Building list tools
+
+`createListTool` builds a ready-to-register tool for listing a collection with agent-supplied filters, sorting, and pagination — from a field spec. Declare the queryable fields once; the parameter schema and the filter/sort/paginate handler are generated (no schema library needed).
+
+```tsx
+import { useRegisterLyzrClientTool, createListTool } from "lyzr-client-tools";
+
+const RFQ_STATUS = ["draft", "rfq_sent", "in_negotiation", "awarded"] as const;
+
+useRegisterLyzrClientTool(
+  createListTool({
+    name: "list_rfqs",
+    description: "List procurement RFQs with optional filters.",
+    source: getRfqs, // () => T[] | Promise<T[]>
+    fields: [
+      { key: "status",   path: "status",            type: "enum", enum: RFQ_STATUS },
+      { key: "supplier", path: "bid.supplier.name", type: "string", match: "contains" },
+      { key: "category", path: "items[].category",  type: "string", match: "contains" },
+      { key: "created",  path: "created_at",        type: "date",   match: "range" },
+    ],
+    sortable: ["created_at", "title"],
+    project: (r) => ({ id: r.id, title: r.title, status: r.status }),
+    onResults: (rows) => renderTable(rows), // optional: push to your UI
+  }),
+);
+```
+
+- **`path`** is a dot path into each row and supports `[]` to fan out arrays — a match succeeds if any element qualifies (`items[].category`, `bid.supplier.name`).
+- **`match`**: `eq` · `contains` · `range` (generates `<key>_from`/`<key>_to`) · `in`. Defaults: string→contains, number/date→range, enum/boolean→eq.
+- The handler returns `{ total, offset, returned, results }` as a JSON string. Filtering runs over `source()` in memory; for large datasets, translate the params into a backend query inside `source`.
 
 ---
 
