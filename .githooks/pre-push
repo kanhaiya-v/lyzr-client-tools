@@ -1,0 +1,7 @@
+#!/bin/sh
+# Before pushing, sync any changed apps/demo/.env.local vars to Vercel so the
+# git-triggered build uses fresh env. Never blocks the push: the script exits 0
+# even on failure, and `|| true` is a belt-and-suspenders guard.
+#
+# Enable once with:  npm run prepare   (sets core.hooksPath to .githooks)
+node "$(git rev-parse --show-toplevel)/scripts/sync-vercel-env.mjs" || true

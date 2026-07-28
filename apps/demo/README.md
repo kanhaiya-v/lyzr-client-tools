@@ -69,6 +69,32 @@ The `vercel` link is stored in `.vercel/` (gitignored). After the first setup, d
 
 Import the repo, set **Root Directory → `apps/demo`** (framework auto-detects as Next.js), keep Install/Build on defaults, and add the same env vars under **Settings → Environment Variables**.
 
+### Keeping env in sync (GitHub-deployed projects)
+
+If the project deploys from GitHub, [`scripts/sync-vercel-env.mjs`](../../scripts/sync-vercel-env.mjs) pushes any **changed** keys from your local `apps/demo/.env.local` up to the Vercel project's **production** env, so the git-triggered build uses fresh values. A `pre-push` hook runs it automatically.
+
+One-time setup:
+
+```bash
+# 1. A Vercel token, and the project identity (either `vercel link` once, or
+#    set the two ids explicitly). Put these in your shell profile / .env, not git.
+export VERCEL_TOKEN=xxxxxxxx
+export VERCEL_PROJECT_ID=prj_xxx      # only if you didn't run `vercel link`
+export VERCEL_ORG_ID=team_xxx         # only for team projects
+
+# 2. Enable the committed git hook.
+npm run prepare
+```
+
+Then it just works: edit `.env.local`, `git push`, and only the changed keys sync. Run it manually or preview anytime:
+
+```bash
+npm run env:sync            # sync now
+npm run env:sync -- --dry-run   # show what would sync — no network, no values
+```
+
+Behavior: **adds/updates only** (never deletes a Vercel var), **never logs values**, detects changes via a local fingerprint in `.vercel/env-sync-state.json` (gitignored). With no `VERCEL_TOKEN` it skips silently, and a failed sync **warns but never blocks the push**.
+
 ## How the package is consumed here
 
 The demo depends on `lyzr-client-tools` as a workspace package and aliases it to **source** (`../../packages/lyzr-client-tools/src`) via `tsconfig.json` `paths`, so edits to the library are picked up instantly with no rebuild. Published consumers instead get the compiled `dist` from npm.
