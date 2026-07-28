@@ -18,6 +18,7 @@ import { useRegisterLyzrClientTool, useToolInteraction } from "lyzr-client-tools
 
 import { submitOnboarding } from "@/features/frontend-tools/api/submit-onboarding";
 import { SubmitOnboardingConfirm } from "@/features/frontend-tools/components/submit-onboarding-confirm";
+import { StateConflictPrompt } from "@/features/frontend-tools/components/state-conflict-prompt";
 import {
   ONBOARDING_FIELD_KEYS,
   ONBOARDING_STEP_IDS,
@@ -79,6 +80,10 @@ export function OnboardingForm() {
   useRegisterLyzrClientTool({
     name: "update_onboarding_form",
     type: "function",
+    // Guards the "onboarding" app-state slice: if the user edits the form while
+    // this tool call is in flight, the library pauses for conflict resolution
+    // (keep the user's edit or apply the agent's) before the handler writes.
+    guards: ["onboarding"],
     description:
       "Update one or more fields of the user onboarding form (full name, " +
       "email, company, role, team size, primary use case) and/or move the " +
@@ -235,6 +240,10 @@ export function OnboardingForm() {
     <div className="flex h-full flex-col p-6">
       {/* HITL confirmation modal for the submit_onboarding tool (portal). */}
       <SubmitOnboardingConfirm />
+
+      {/* Conflict prompt when the user edits the form mid-request and the agent's
+          update_onboarding_form (guards: ["onboarding"]) is about to overwrite it. */}
+      <StateConflictPrompt />
 
       {/* Header */}
       <div className="flex items-center gap-3">

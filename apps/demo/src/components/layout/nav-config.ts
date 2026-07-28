@@ -3,6 +3,7 @@ import {
   Boxes,
   Compass,
   Database,
+  GitPullRequestArrow,
   Hand,
   ListFilter,
   PlugZap,
@@ -60,6 +61,11 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Shared State",
     items: [
       { title: "Shared State", href: "/docs/shared-state", icon: Share2 },
+      {
+        title: "App-State Conflicts",
+        href: "/docs/state-conflicts",
+        icon: GitPullRequestArrow,
+      },
     ],
   },
   {

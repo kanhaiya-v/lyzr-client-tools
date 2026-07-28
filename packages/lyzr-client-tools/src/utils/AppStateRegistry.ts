@@ -1,3 +1,16 @@
+import { StateBaseline } from './StateBaseline';
+
+/**
+ * Deep-clone a JSON-serializable slice value for the baseline. Slices are
+ * already required to be JSON-serializable (they cross the wire in `app_state`),
+ * so a JSON round-trip is a faithful, dependency-free clone. `undefined` (an
+ * omitted slice) is preserved as-is.
+ */
+function cloneValue(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  return JSON.parse(JSON.stringify(value));
+}
+
 /**
  * A named slice of app state shared with the agent via `system_prompt_variables`.
  */
@@ -60,6 +73,31 @@ export class AppStateRegistry {
       if (value !== undefined) appState[slice.key] = value;
     }
     return appState;
+  }
+
+  /**
+   * Read one slice's current snapshot, by key. Returns `undefined` if the key
+   * isn't registered or its getter returns `undefined`. Used for conflict
+   * detection at tool-execution time.
+   */
+  getSliceSnapshot(key: string): unknown {
+    const slice = this._slices.find((s) => s.key === key);
+    return slice ? slice.getSnapshot() : undefined;
+  }
+
+  /**
+   * Capture an immutable baseline of the given keys' current values. Each value
+   * is deep-cloned so later store mutations can't retroactively change the
+   * baseline — that's what makes "did this change since the request was built?"
+   * answerable at execution time. Call at request-build time (see
+   * `useBeginTurn`); pass the result to `executeClientToolCalls`.
+   */
+  captureBaseline(keys: readonly string[]): StateBaseline {
+    const values = new Map<string, unknown>();
+    for (const key of keys) {
+      values.set(key, cloneValue(this.getSliceSnapshot(key)));
+    }
+    return new StateBaseline(values);
   }
 
   /**

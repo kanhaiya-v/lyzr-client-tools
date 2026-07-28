@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { ToolRegistry } from '../utils/ToolRegistry';
 import { InteractionController } from '../utils/InteractionController';
 import { AppStateRegistry } from '../utils/AppStateRegistry';
+import { ConflictController } from '../utils/ConflictController';
 
 export type LyzrClientToolsContextValue = {
   /** This provider instance's tool registry. */
@@ -13,6 +14,8 @@ export type LyzrClientToolsContextValue = {
   interactions: InteractionController;
   /** App-state registry (shared with the agent via system_prompt_variables). */
   appState: AppStateRegistry;
+  /** App-state conflict controller (user-vs-agent write resolution). */
+  conflicts: ConflictController;
 };
 
 // Kept module-private on purpose — consumers use `useLyzrClientTools`
@@ -36,6 +39,7 @@ export function LyzrClientToolsProvider({
       registry: new ToolRegistry(),
       interactions: new InteractionController(),
       appState: new AppStateRegistry(),
+      conflicts: new ConflictController(),
     }),
     [],
   );

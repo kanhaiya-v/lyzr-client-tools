@@ -2,6 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import {
+  useBeginTurn,
   useClientToolsSchema,
   useExecuteClientToolCalls,
   useSystemPromptVariables,
@@ -33,6 +34,7 @@ export function useSendMessage() {
   const getClientTools = useClientToolsSchema();
   const getSystemPromptVariables = useSystemPromptVariables();
   const executeClientToolCalls = useExecuteClientToolCalls();
+  const beginTurn = useBeginTurn();
 
   return useMutation({
     mutationFn: async (message: string) => {
@@ -43,6 +45,10 @@ export function useSendMessage() {
       // send the full conversation as context on every request.
       appendHistory([{ role: "user", content: message }]);
 
+      // Snapshot guarded app-state just before sending, so if the user edits it
+      // while this request is in flight, executing its tool calls detects the
+      // conflict. Re-captured before every request in the loop.
+      let baseline = beginTurn();
       let result = await sendChatMessage({
         messages: useChatStore.getState().messageHistory,
         sessionId,
@@ -74,11 +80,15 @@ export function useSendMessage() {
         }
         appendHistory([{ role: "assistant", content, tool_calls: toolCalls }]);
 
-        // Execute the tool calls (in order) into Lyzr tool-result messages.
-        const toolResults = await executeClientToolCalls(result.clientToolCalls);
+        // Execute the tool calls (in order) into Lyzr tool-result messages,
+        // guarding against user edits that landed since this request was built.
+        const toolResults = await executeClientToolCalls(result.clientToolCalls, {
+          baseline,
+        });
 
         // Append the tool results, then send the full accumulated history back.
         appendHistory(toolResults);
+        baseline = beginTurn(); // fresh baseline for the next request
         result = await sendChatMessage({
           messages: useChatStore.getState().messageHistory,
           sessionId,

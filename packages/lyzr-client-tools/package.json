@@ -1,17 +1,17 @@
 {
   "name": "lyzr-client-tools",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Client-side tool registry and React bindings for Lyzr agents.",
   "license": "MIT",
   "author": "kanahaiya <kanahaiya@lyzr.ai>",
-  "homepage": "https://github.com/lyzr-ai/lyzr-client-tools#readme",
+  "homepage": "https://github.com/kanhaiya-v/lyzr-client-tools#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lyzr-ai/lyzr-client-tools.git",
+    "url": "git+https://github.com/kanhaiya-v/lyzr-client-tools.git",
     "directory": "packages/lyzr-client-tools"
   },
   "bugs": {
-    "url": "https://github.com/lyzr-ai/lyzr-client-tools/issues"
+    "url": "https://github.com/kanhaiya-v/lyzr-client-tools/issues"
   },
   "keywords": [
     "lyzr",

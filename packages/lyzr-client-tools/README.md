@@ -2,7 +2,7 @@
 
 Headless React bindings for building **client-side tools** that a [Lyzr](https://www.lyzr.ai) agent can call.
 
-It gives you a reactive tool **registry**, **Standard-Schema** typed parameters, generation of the exact **payloads** Lyzr expects (`client_tools`, `tool_call_description`, `app_state`, `subagent_states_scope`), tool-call **execution**, **shared app state**, **human-in-the-loop**, and a config-driven **list-tool builder** — while leaving the network entirely to you. The library manages tools; you own transport (chat API, stream API, or a proxy).
+It gives you a reactive tool **registry**, **Standard-Schema** typed parameters, generation of the exact **payloads** Lyzr expects (`client_tools`, `tool_call_description`, `app_state`, `subagent_states_scope`), tool-call **execution**, **shared app state**, **human-in-the-loop**, **app-state conflict resolution** (when a user edit races an agent write), and a config-driven **list-tool builder** — while leaving the network entirely to you. The library manages tools; you own transport (chat API, stream API, or a proxy).
 
 ```bash
 npm install lyzr-client-tools zod
@@ -69,11 +69,11 @@ if (res.tool_calls?.length) {
 
 ### `<LyzrClientToolsProvider>`
 
-Context provider. Takes only `children`; builds a fresh `ToolRegistry`, `InteractionController`, and `AppStateRegistry` per instance. Every hook reads from the nearest provider.
+Context provider. Takes only `children`; builds a fresh `ToolRegistry`, `InteractionController`, `AppStateRegistry`, and `ConflictController` per instance. Every hook reads from the nearest provider.
 
 ### `useLyzrClientTools()`
 
-Low-level accessor → `{ registry, interactions, appState }`. Throws outside a provider.
+Low-level accessor → `{ registry, interactions, appState, conflicts }`. Throws outside a provider.
 
 ### `useToolRegistry(): ToolRegistry`
 
@@ -115,9 +115,9 @@ Stable getter for the OpenAI-format `client_tools` array. Call it at request tim
 
 Stable getter for compact `{ name, description, input_schema }` entries — good for `system_prompt_variables.tool_call_description`.
 
-### `useExecuteClientToolCalls(): (calls: LyzrToolCall[]) => Promise<LyzrToolResult[]>`
+### `useExecuteClientToolCalls(): (calls: LyzrToolCall[], options?) => Promise<LyzrToolResult[]>`
 
-Parse arguments, run each tool via the registry, and return Lyzr tool-result messages **in input order**. Calls run concurrently; a failing tool yields an error-message result instead of rejecting the batch.
+Parse arguments, run each tool via the registry, and return Lyzr tool-result messages **in input order**. Calls run concurrently; a failing tool yields an error-message result instead of rejecting the batch. Pass `{ baseline }` (from `useBeginTurn()`) to enable [conflict resolution](#app-state-conflicts) for guarded tools.
 
 ```ts
 type LyzrToolCall = {
@@ -174,6 +174,65 @@ await sendToAgent({ message, system_prompt_variables: getSystemPromptVariables()
 ```
 
 The underlying `AppStateRegistry` (via `useLyzrClientTools().appState`) exposes `register(slice)`, `getAppState()`, `getSubagentStatesScope()`, and `slices` if you need them directly.
+
+---
+
+## App-state conflicts
+
+A request carries a snapshot of your state to the agent. If the **user edits that state while the request is in flight**, the agent's tool call — reasoned from the old snapshot — would silently overwrite the edit (a lost update). Guarding turns that race into a **human-in-the-loop decision**: keep the user's version, or apply the agent's change.
+
+It's opt-in per tool and needs two wiring points.
+
+**1. Declare what a tool guards.** The keys match your `useRegisterAppState` keys.
+
+```tsx
+useRegisterLyzrClientTool({
+  name: "update_onboarding_form",
+  type: "function",
+  description: "Update fields of the onboarding form.",
+  guards: ["onboarding"], // ← same key as useRegisterAppState("onboarding", …)
+  parameters: z.object({ fullName: z.string().optional() /* … */ }),
+  handler: (args) => applyOnboarding(args),
+});
+```
+
+**2. Capture a baseline at send, pass it to execution.** `useBeginTurn()` snapshots every guarded key right before you send; `executeClientToolCalls(calls, { baseline })` compares against it before running each guarded handler.
+
+```tsx
+const beginTurn = useBeginTurn();
+const executeClientToolCalls = useExecuteClientToolCalls();
+
+const baseline = beginTurn();                 // snapshot guarded state now
+const res = await sendToAgent({ /* … */ });
+
+if (res.tool_calls?.length) {
+  // a guarded tool whose state changed since `baseline` pauses for resolution
+  const results = await executeClientToolCalls(res.tool_calls, { baseline });
+  await sendToAgent({ messages: [...history, ...results] });
+}
+```
+
+**3. Render the resolver.** Mount once inside the provider.
+
+```tsx
+function StateConflictPrompt() {
+  const { show, conflict, approve, reject } = useRegisterStateConflict();
+  if (!show) return null;
+
+  return (
+    <Modal>
+      <p>You changed <b>{conflict.changedKeys.join(", ")}</b> while the agent was working.</p>
+      <button onClick={reject}>Keep my version</button>
+      <button onClick={approve}>Apply the agent&apos;s change</button>
+    </Modal>
+  );
+}
+```
+
+- **`approve()`** runs the handler with the agent's args (agent wins this write).
+- **`reject()`** skips the handler and returns a `{ status: "aborted_state_changed", current }` tool result, so the agent re-reasons from fresh state on its next turn.
+- **Safe default:** with no resolver mounted (or if it unmounts, or the session is cancelled), the user's version is kept and the agent is told — a user edit is never silently clobbered.
+- Detection is slice-level deep-equality; conflicts are presented one at a time, while non-conflicting calls still run in parallel. Only app-state-registered keys are guardable.
 
 ---
 

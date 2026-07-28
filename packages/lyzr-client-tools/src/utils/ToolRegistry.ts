@@ -23,6 +23,15 @@ export interface LyzrClientTool<
   /** Called with the (parsed) arguments when the agent invokes the tool. */
   handler: (args: T) => unknown | Promise<unknown>;
   groupName?: string;
+  /**
+   * App-state keys (as registered via `useRegisterAppState`) this tool reads or
+   * writes. When a turn baseline is passed to `executeClientToolCalls`, the
+   * library compares these keys against the baseline before running the handler;
+   * if any changed since the request was built, execution pauses for conflict
+   * resolution (see `ConflictController`). Omit for tools that don't touch
+   * shared state.
+   */
+  guards?: string[];
 }
 
 /** OpenAI-format tool schema (what gets sent to the agent as `client_tools`). */
@@ -102,6 +111,18 @@ export class ToolRegistry {
 
   get tools(): Readonly<LyzrClientTool[]> {
     return this._tools;
+  }
+
+  /**
+   * Union of every registered tool's `guards` keys — the app-state keys that
+   * need a baseline captured for conflict detection. Used by `useBeginTurn`.
+   */
+  getGuardedKeys(): string[] {
+    const keys = new Set<string>();
+    for (const tool of this._tools) {
+      for (const key of tool.guards ?? []) keys.add(key);
+    }
+    return [...keys];
   }
 
   /** All registered tools as OpenAI-format `client_tools` schemas. */

@@ -12,6 +12,8 @@ export * from './clientTools/useClientToolsDescription';
 export * from './clientTools/useExecuteClientToolCalls';
 export * from './clientTools/useRegisterToolInteraction';
 export * from './clientTools/useToolInteraction';
+export * from './clientTools/useBeginTurn';
+export * from './clientTools/useRegisterStateConflict';
 
 // Shared-state hooks (app_state / subagent_states_scope / system prompt vars).
 export * from './sharedState/useRegisterAppState';
