@@ -35,11 +35,39 @@ Get these from [Lyzr Studio](https://studio.lyzr.ai).
 
 ## Deploy (Vercel)
 
-This is a monorepo, so point Vercel at the app, not the repo root:
+This is a monorepo, so Vercel must build the app with **Root Directory = `apps/demo`** while still having access to the workspace package it imports from source. That one setting (plus "include files outside the root directory", on by default for monorepos) is all it takes.
 
-1. Import the repo, then set **Root Directory → `apps/demo`**. Framework auto-detects as Next.js.
-2. Leave Install/Build commands on their defaults — Vercel resolves the npm workspace from the root lockfile and builds the workspace package from source.
-3. Add the env vars above under **Settings → Environment Variables** (`LYZR_API_KEY`, `LYZR_AGENT_ID`, and any optional ones).
+### Command line
+
+Run everything from the **repo root**:
+
+```bash
+npm i -g vercel        # or prefix each command with `npx`
+vercel login           # authenticate your Vercel account
+
+# First deploy — create/link the project. When prompted
+# "In which directory is your code located?", answer: apps/demo
+vercel
+
+# Add the environment variables (prompts for each value; nothing is echoed).
+# Repeat per target you want: production / preview / development.
+vercel env add LYZR_API_KEY production
+vercel env add LYZR_AGENT_ID production
+vercel env add SUPABASE_URL production
+vercel env add SUPABASE_SERVICE_ROLE_KEY production
+# optional: LYZR_DATA_AGENT_ID, LYZR_USER_ID, LYZR_SESSION_ID
+
+# Ship to production (picks up the env vars):
+vercel --prod
+```
+
+The `vercel` link is stored in `.vercel/` (gitignored). After the first setup, deploying again is just `vercel --prod` (or `vercel` for a preview URL).
+
+> Tip: to seed all vars at once from your local file, `vercel env pull` / `vercel env add` per key, or paste values when prompted. Never commit real values — only `.env.example` is tracked.
+
+### Or via the dashboard
+
+Import the repo, set **Root Directory → `apps/demo`** (framework auto-detects as Next.js), keep Install/Build on defaults, and add the same env vars under **Settings → Environment Variables**.
 
 ## How the package is consumed here
 
