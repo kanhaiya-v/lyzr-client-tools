@@ -87,6 +87,20 @@ const components: Components = {
   ),
 };
 
+/**
+ * Agents often emit *escaped* whitespace — the two characters `\` + `n` rather
+ * than a real newline — which leaves markdown structure (headings, lists) stuck
+ * on one line and unparsed. Turn those escape sequences back into real
+ * whitespace so GFM can parse them. Real newlines are unaffected.
+ */
+function unescapeWhitespace(text: string): string {
+  return text
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\r/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\t/g, "\t");
+}
+
 /** Render an agent message as GitHub-flavored markdown with chat-tuned styling. */
 export const MarkdownMessage = memo(function MarkdownMessage({
   content,
@@ -95,7 +109,7 @@ export const MarkdownMessage = memo(function MarkdownMessage({
 }) {
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-      {content}
+      {unescapeWhitespace(content)}
     </ReactMarkdown>
   );
 });

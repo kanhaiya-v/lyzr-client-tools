@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# lyzr-client-tools — demo
 
-## Getting Started
+A Next.js app that documents and demonstrates the [`lyzr-client-tools`](../../packages/lyzr-client-tools) package with **live agents**:
 
-First, run the development server:
+- **Docs** — guides for the provider, tool registry, registering tools, `createListTool`, tool payloads, executing calls, shared state, and human-in-the-loop.
+- **Frontend Tool Calls** — an orchestrator agent driving client-side tools in the browser.
+- **Data Query** — `createListTool` powering a real agent that filters, sorts, and paginates a dataset.
+
+Chat runs through a same-origin proxy at [`/api/chat`](src/app/api/chat/route.ts), so your Lyzr API key stays server-side and never reaches the browser bundle.
+
+## Run it locally
+
+From the **repo root** (npm workspaces + Turborepo):
 
 ```bash
+npm install
+cp apps/demo/.env.example apps/demo/.env.local   # then fill in your Lyzr keys
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+See [`.env.example`](.env.example). Minimum to get chat working:
 
-## Learn More
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `LYZR_API_KEY` | ✅ | Your Lyzr API key (server-side only). |
+| `LYZR_AGENT_ID` | ✅ | Default agent the examples call. |
+| `LYZR_DATA_AGENT_ID` | — | Dedicated agent for the Data Query example (falls back to `LYZR_AGENT_ID`). |
+| `LYZR_USER_ID` / `LYZR_SESSION_ID` | — | Optional caller / session pinning. |
 
-To learn more about Next.js, take a look at the following resources:
+Get these from [Lyzr Studio](https://studio.lyzr.ai).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy (Vercel)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+This is a monorepo, so point Vercel at the app, not the repo root:
 
-## Deploy on Vercel
+1. Import the repo, then set **Root Directory → `apps/demo`**. Framework auto-detects as Next.js.
+2. Leave Install/Build commands on their defaults — Vercel resolves the npm workspace from the root lockfile and builds the workspace package from source.
+3. Add the env vars above under **Settings → Environment Variables** (`LYZR_API_KEY`, `LYZR_AGENT_ID`, and any optional ones).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## How the package is consumed here
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The demo depends on `lyzr-client-tools` as a workspace package and aliases it to **source** (`../../packages/lyzr-client-tools/src`) via `tsconfig.json` `paths`, so edits to the library are picked up instantly with no rebuild. Published consumers instead get the compiled `dist` from npm.
