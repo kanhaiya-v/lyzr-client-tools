@@ -3,7 +3,6 @@
 import { useCallback } from 'react';
 
 import { useLyzrClientTools } from '../../components/LyzrClientToolsProvider';
-import { deepEqual } from '../../utils/deepEqual';
 import type { AppStateRegistry } from '../../utils/AppStateRegistry';
 import type { ConflictController } from '../../utils/ConflictController';
 import type { StateBaseline } from '../../utils/StateBaseline';
@@ -50,10 +49,10 @@ function changedGuards(
   baseline: StateBaseline,
   appState: AppStateRegistry,
 ): string[] {
-  return (tool.guards ?? []).filter(
-    (key) =>
-      baseline.has(key) &&
-      !deepEqual(baseline.get(key), appState.getSliceSnapshot(key)),
+  // `changedSince` compares as the agent sees the state (JSON-normalized), so
+  // agent-invisible differences (e.g. a key cleared to `undefined`) don't count.
+  return (tool.guards ?? []).filter((key) =>
+    appState.changedSince(baseline, key),
   );
 }
 

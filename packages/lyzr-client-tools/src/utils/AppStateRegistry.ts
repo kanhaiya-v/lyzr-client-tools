@@ -1,10 +1,17 @@
 import { StateBaseline } from './StateBaseline';
+import { deepEqual } from './deepEqual';
 
 /**
  * Deep-clone a JSON-serializable slice value for the baseline. Slices are
  * already required to be JSON-serializable (they cross the wire in `app_state`),
  * so a JSON round-trip is a faithful, dependency-free clone. `undefined` (an
  * omitted slice) is preserved as-is.
+ *
+ * The JSON round-trip also normalizes the value to exactly what the agent
+ * receives — notably, keys whose value is `undefined` are dropped (they don't
+ * survive serialization). Applying the same normalization to both the baseline
+ * and the live value is what makes conflict detection compare like-for-like:
+ * clearing e.g. a form error to `undefined` never registers as a change.
  */
 function cloneValue(value: unknown): unknown {
   if (value === undefined) return undefined;
@@ -98,6 +105,18 @@ export class AppStateRegistry {
       values.set(key, cloneValue(this.getSliceSnapshot(key)));
     }
     return new StateBaseline(values);
+  }
+
+  /**
+   * Whether a slice's current value differs from its baseline value, compared as
+   * the agent sees it. Both sides are JSON-normalized (the baseline at capture,
+   * the live value here) before a structural compare, so differences the agent
+   * never receives — e.g. a key whose value is `undefined` — are not mistaken
+   * for a user edit. Returns `false` for keys the baseline didn't capture.
+   */
+  changedSince(baseline: StateBaseline, key: string): boolean {
+    if (!baseline.has(key)) return false;
+    return !deepEqual(baseline.get(key), cloneValue(this.getSliceSnapshot(key)));
   }
 
   /**
